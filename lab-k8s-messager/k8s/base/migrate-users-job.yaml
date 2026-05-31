@@ -1,0 +1,67 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: users-migrations
+  annotations:
+    argocd.argoproj.io/sync-wave: '-4'
+data:
+  001_init.sql: "-- +goose Up\nCREATE TABLE IF NOT EXISTS users (\n    id        \
+    \ TEXT PRIMARY KEY,\n    name       TEXT NOT NULL,\n    created_at TIMESTAMPTZ\
+    \ NOT NULL DEFAULT NOW()\n);\n\nCREATE INDEX IF NOT EXISTS idx_users_name ON users\
+    \ (name);\n\n-- +goose Down\nDROP TABLE IF EXISTS users;\n"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-users
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: Never
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: workload
+                operator: In
+                values:
+                - system
+      initContainers:
+      - name: wait-for-postgres
+        image: postgres:16-alpine
+        env:
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: messager-db-secret
+              key: POSTGRES_USER
+        command:
+        - sh
+        - -c
+        - until pg_isready -h postgres -p 5432 -U "$POSTGRES_USER"; do sleep 2; done
+      containers:
+      - name: migrate-users
+        image: ghcr.io/kukymbr/goose-docker:latest
+        env:
+        - name: GOOSE_DRIVER
+          value: postgres
+        - name: GOOSE_DBSTRING
+          valueFrom:
+            secretKeyRef:
+              name: messager-db-secret
+              key: USER_DB_DSN
+        - name: GOOSE_MIGRATION_DIR
+          value: /migrations
+        volumeMounts:
+        - name: migrations
+          mountPath: /migrations
+      volumes:
+      - name: migrations
+        configMap:
+          name: users-migrations

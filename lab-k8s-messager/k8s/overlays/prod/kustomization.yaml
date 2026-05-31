@@ -1,0 +1,139 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: messager-prod
+resources:
+  - ../../base
+
+commonAnnotations:
+  environment: prod
+
+patches:
+  - target:
+      version: v1
+      kind: Namespace
+      name: messager
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: messager-prod
+  - target:
+      version: v1
+      kind: ConfigMap
+      name: messager-config
+    patch: |-
+      - op: replace
+        path: /data/S3_ENDPOINT
+        value: http://minio.messager-prod.svc.cluster.local:9000
+  - target:
+      version: networking.k8s.io
+      kind: Ingress
+      name: messager
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: messager.example.com
+  - target:
+      version: v1
+      kind: PersistentVolume
+      name: messager-s3-uploads-pv
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: messager-prod-s3-uploads-pv
+      - op: replace
+        path: /spec/claimRef/namespace
+        value: messager-prod
+      - op: replace
+        path: /spec/mountOptions/2
+        value: url=http://minio.messager-prod.svc.cluster.local:9000
+      - op: replace
+        path: /spec/csi/volumeHandle
+        value: messager-prod-s3-uploads
+      - op: replace
+        path: /spec/csi/nodePublishSecretRef/namespace
+        value: messager-prod
+  - target:
+      version: v1
+      kind: PersistentVolumeClaim
+      name: message-uploads-pvc
+    patch: |-
+      - op: replace
+        path: /spec/volumeName
+        value: messager-prod-s3-uploads-pv
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: frontend
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 200m
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 256Mi
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: bff
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 300m
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 384Mi
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: user-service
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 300m
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 384Mi
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: message-service
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 300m
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 384Mi
+  - target:
+      version: v1
+      kind: PersistentVolumeClaim
+      name: postgres-pvc
+    patch: |-
+      - op: replace
+        path: /spec/resources/requests/storage
+        value: 20Gi
+  - target:
+      version: v1
+      kind: PersistentVolumeClaim
+      name: minio-pvc
+    patch: |-
+      - op: replace
+        path: /spec/resources/requests/storage
+        value: 50Gi

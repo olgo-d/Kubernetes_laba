@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bff
+  labels:
+    app.kubernetes.io/name: bff
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: bff
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: bff
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: workload
+                operator: In
+                values:
+                - app
+      containers:
+      - name: bff
+        image: mablinov2704/bff:latest
+        ports:
+        - name: http
+          containerPort: 8080
+        env:
+        - name: HTTP_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: messager-config
+              key: BFF_HTTP_PORT
+        - name: USER_SERVICE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: messager-config
+              key: USER_SERVICE_URL
+        - name: MSG_SERVICE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: messager-config
+              key: MSG_SERVICE_URL
+        readinessProbe:
+          tcpSocket:
+            port: http
+          initialDelaySeconds: 5
+        resources:
+          requests:
+            cpu: 150m
+            memory: 192Mi
+          limits:
+            cpu: 300m
+            memory: 384Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bff
+  labels:
+    app.kubernetes.io/name: bff
+spec:
+  selector:
+    app.kubernetes.io/name: bff
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
