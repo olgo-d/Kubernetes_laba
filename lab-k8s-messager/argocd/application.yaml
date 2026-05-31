@@ -6,9 +6,9 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/po3-14e/lab-k8s-messager.git
-    targetRevision: main
-    path: k8s/overlays/dev
+    repoURL: https://github.com/olgo-d/Kubernetes_laba.git
+    targetRevision: master
+    path: lab-k8s-messager/k8s/overlays/dev
   destination:
     server: https://kubernetes.default.svc
     namespace: messager
@@ -28,9 +28,9 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/po3-14e/lab-k8s-messager.git
-    targetRevision: main
-    path: k8s/overlays/prod
+    repoURL: https://github.com/olgo-d/Kubernetes_laba.git
+    targetRevision: master
+    path: lab-k8s-messager/k8s/overlays/dev
   destination:
     server: https://kubernetes.default.svc
     namespace: messager-prod
